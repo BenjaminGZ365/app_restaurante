@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Caja Simple - Restaurante</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen p-4">
+  <div class="max-w-xl mx-auto space-y-5">
+    <header class="bg-white p-4 rounded-xl shadow-sm flex items-center justify-between gap-2">
+      <div>
+        <h1 class="text-lg font-bold">Caja del Día</h1>
+        <p id="fechaHoy" class="text-xs text-slate-500"></p>
+      </div>
+      <button onclick="guardarYReiniciarTurno()" class="text-xs bg-slate-900 text-white px-3 py-2 rounded-lg font-medium hover:bg-slate-800">
+        Guardar Cierre
+      </button>
+    </header>
+
+    <!-- 1. Apertura y Otros Medios -->
+    <section class="bg-white p-4 rounded-xl shadow-sm space-y-3">
+      <div class="border-b pb-2">
+        <h2 class="font-semibold text-sm">1. Apertura y Otros Pagos</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Anota aqui la plata con la que abres caja y al cierre suma lo cobrado por tarjeta y transferencias.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Fondo Inicial ($)</label>
+          <input id="fondoInicial" type="number" min="0" value="0" oninput="recalcular()" class="w-full border rounded-lg p-2 text-right font-semibold" />
+          <span class="text-[11px] text-slate-400">Plata en caja al abrir</span>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Tarjetas ($)</label>
+          <input id="tarjetasTotal" type="number" min="0" value="0" oninput="recalcular()" class="w-full border rounded-lg p-2 text-right font-semibold" />
+          <span class="text-[11px] text-slate-400">Total recaudado por tarjeta</span>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Transferencias ($)</label>
+          <input id="transfTotal" type="number" min="0" value="0" oninput="recalcular()" class="w-full border rounded-lg p-2 text-right font-semibold" />
+          <span class="text-[11px] text-slate-400">Total transferido hoy</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Plata Sacada de Caja -->
+    <section class="bg-white p-4 rounded-xl shadow-sm space-y-3">
+      <div class="border-b pb-2">
+        <h2 class="font-semibold text-sm">2. Plata Sacada de Caja (Insumos / Sueldos)</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Registra aquí cada vez que saques efectivo de caja para comprar insumos, pagar turnos o retiros.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <select id="tipoSalida" class="border rounded-lg p-2 text-sm bg-white">
+          <option value="Insumo">Insumo</option>
+          <option value="Sueldo">Sueldo / Turno</option>
+          <option value="Retiro">Retiro</option>
+        </select>
+        <input id="montoSalida" type="number" min="1" placeholder="Monto $" class="border rounded-lg p-2 text-right" />
+        <input id="notaSalida" type="text" placeholder="Ej: verduras, pago garzón" class="border rounded-lg p-2 text-sm" />
+      </div>
+      <button onclick="agregarSalida()" class="w-full bg-slate-900 text-white py-2 rounded-lg text-sm font-medium hover:bg-slate-800">
+        + Anotar Salida de Plata
+      </button>
+
+      <ul id="listaSalidas" class="divide-y text-sm"></ul>
+      <div class="flex justify-between font-semibold text-sm pt-2 border-t">
+        <span>Total Sacado de Caja:</span>
+        <span id="totalSalidasTexto" class="text-red-600">$0</span>
+      </div>
+    </section>
+
+    <!-- 3. Conteo de Efectivo -->
+    <section class="bg-white p-4 rounded-xl shadow-sm space-y-3">
+      <div class="border-b pb-2">
+        <h2 class="font-semibold text-sm">3. Conteo de Billetes y Monedas</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Al cerrar, escribe cuántos billetes y monedas hay en caja; el sistema calcula el total solo.</p>
+      </div>
+      <div id="denominacionesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      <div class="flex justify-between font-bold text-base pt-2 border-t">
+        <span>Efectivo Contado:</span>
+        <span id="efectivoContadoTexto">$0</span>
+      </div>
+    </section>
+
+    <!-- 4. Resumen Final -->
+    <section class="bg-white p-4 rounded-xl shadow-sm space-y-3">
+      <div class="border-b pb-2">
+        <h2 class="font-semibold text-sm">4. Resumen del Día</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Revisa los totales calculados, copia el texto generado para enviar por WhatsApp y luego pulsa "Guardar Cierre".</p>
+      </div>
+      <div class="space-y-1 text-sm">
+        <div class="flex justify-between">
+          <span>Efectivo sobre Fondo Inicial (Contado - Fondo):</span>
+          <span id="efectivoSobreFondoTexto" class="font-semibold">$0</span>
+        </div>
+        <div class="flex justify-between">
+          <span>Total Recaudado (Efec. s/ Fondo + Tarjetas + Transf.):</span>
+          <span id="totalRecaudadoTexto" class="font-bold text-blue-700">$0</span>
+        </div>
+      </div>
+
+      <textarea id="resumenTexto" rows="8" readonly class="w-full border rounded-lg p-2 text-xs bg-slate-50 font-mono"></textarea>
+      <button onclick="copiarResumen()" class="w-full bg-emerald-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-emerald-700">
+        Copiar Resumen para WhatsApp
+      </button>
+    </section>
+
+    <!-- 5. Historial -->
+    <section class="bg-white p-4 rounded-xl shadow-sm space-y-2">
+      <div class="flex items-center justify-between border-b pb-2">
+        <div>
+          <h2 class="font-semibold text-sm">5. Cierres Guardados</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Aquí quedan registrados los turnos anteriores y puedes descargarlos en Excel (CSV).</p>
+        </div>
+        <button onclick="exportarCsvHistorial()" class="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded hover:bg-slate-200 shrink-0">
+          Descargar CSV
+        </button>
+      </div>
+      <div id="listaHistorial" class="divide-y text-xs"></div>
+    </section>
+  </div>
+
+  <script>
+    const DENOMINACIONES = [20000, 10000, 5000, 2000, 1000, 500, 100, 50, 10];
+    const STORAGE_KEY = "caja_simple_estado_v1";
+    const HISTORIAL_KEY = "caja_simple_historial_v1";
+
+    let estado = {
+      fondoInicial: 0,
+      tarjetasTotal: 0,
+      transfTotal: 0,
+      cantidades: {},
+      salidas: []
+    };
+
+    let historial = [];
+
+    const clp = (n) => new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(n || 0);
+
+    function renderDenominaciones() {
+      const grid = document.getElementById("denominacionesGrid");
+      grid.innerHTML = "";
+      DENOMINACIONES.forEach((denom) => {
+        const val = estado.cantidades[denom] || "";
+        const div = document.createElement("div");
+        div.className = "border rounded-lg p-2 bg-slate-50";
+        div.innerHTML = `
+          <label class="block text-xs font-semibold text-slate-700">${clp(denom)}</label>
+          <input type="number" min="0" value="${val}" placeholder="Cant."
+            oninput="cambiarCantidad(${denom}, this.value)"
+            class="mt-1 w-full border rounded p-1.5 text-right bg-white text-sm" />
+          <div class="text-[11px] text-slate-500 text-right mt-1" id="sub_${denom}">${clp(denom * (Number(val) || 0))}</div>
+        `;
+        grid.appendChild(div);
+      });
+    }
+
+    function cambiarCantidad(denom, valor) {
+      const cant = Math.max(0, Math.floor(Number(valor) || 0));
+      estado.cantidades[denom] = cant;
+      document.getElementById(`sub_${denom}`).textContent = clp(denom * cant);
+      recalcular();
+    }
+
+    function agregarSalida() {
+      const tipo = document.getElementById("tipoSalida").value;
+      const monto = Math.floor(Number(document.getElementById("montoSalida").value) || 0);
+      const nota = document.getElementById("notaSalida").value.trim() || "Sin detalle";
+      if (monto <= 0) return;
+
+      const hora = new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
+      estado.salidas.push({ id: Date.now(), tipo, monto, nota, hora });
+
+      document.getElementById("montoSalida").value = "";
+      document.getElementById("notaSalida").value = "";
+      recalcular();
+    }
+
+    function eliminarSalida(id) {
+      estado.salidas = estado.salidas.filter((s) => s.id !== id);
+      recalcular();
+    }
+
+    function renderSalidas() {
+      const ul = document.getElementById("listaSalidas");
+      ul.innerHTML = "";
+      estado.salidas.forEach((s) => {
+        const li = document.createElement("li");
+        li.className = "py-2 flex items-center justify-between gap-2";
+        li.innerHTML = `
+          <div>
+            <span class="font-semibold">[${s.tipo}]</span> ${s.nota}
+            <span class="text-xs text-slate-400">(${s.hora})</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="font-semibold text-red-600">-${clp(s.monto)}</span>
+            <button onclick="eliminarSalida(${s.id})" class="text-xs text-slate-400 hover:text-red-600">✕</button>
+          </div>
+        `;
+        ul.appendChild(li);
+      });
+    }
+
+    function calcularMetricas() {
+      const efectivoContado = DENOMINACIONES.reduce((acc, d) => acc + d * (Number(estado.cantidades[d]) || 0), 0);
+      const totalSalidas = estado.salidas.reduce((acc, s) => acc + s.monto, 0);
+      const efectivoSobreFondo = efectivoContado - estado.fondoInicial;
+      const totalRecaudado = efectivoSobreFondo + estado.tarjetasTotal + estado.transfTotal;
+
+      return { efectivoContado, totalSalidas, efectivoSobreFondo, totalRecaudado };
+    }
+
+    function recalcular() {
+      estado.fondoInicial = Math.max(0, Number(document.getElementById("fondoInicial").value) || 0);
+      estado.tarjetasTotal = Math.max(0, Number(document.getElementById("tarjetasTotal").value) || 0);
+      estado.transfTotal = Math.max(0, Number(document.getElementById("transfTotal").value) || 0);
+
+      const { efectivoContado, totalSalidas, efectivoSobreFondo, totalRecaudado } = calcularMetricas();
+
+      document.getElementById("totalSalidasTexto").textContent = clp(totalSalidas);
+      document.getElementById("efectivoContadoTexto").textContent = clp(efectivoContado);
+      document.getElementById("efectivoSobreFondoTexto").textContent = clp(efectivoSobreFondo);
+      document.getElementById("totalRecaudadoTexto").textContent = clp(totalRecaudado);
+
+      const detalleSalidas = estado.salidas.length
+        ? estado.salidas.map((s) => `  - ${s.hora} [${s.tipo}] ${s.nota}: -${clp(s.monto)}`).join("\n")
+        : "  - Sin salidas";
+
+      document.getElementById("resumenTexto").value =
+`CIERRE (${new Date().toLocaleDateString("es-CL")})
+Fondo inicial: ${clp(estado.fondoInicial)}
+Efectivo contado: ${clp(efectivoContado)}
+Efectivo s/ fondo: ${clp(efectivoSobreFondo)}
+Tarjetas: ${clp(estado.tarjetasTotal)}
+Transferencias: ${clp(estado.transfTotal)}
+Total recaudado: ${clp(totalRecaudado)}
+Salidas de caja: -${clp(totalSalidas)}
+${detalleSalidas}`;
+
+      renderSalidas();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+    }
+
+    function renderHistorial() {
+      const cont = document.getElementById("listaHistorial");
+      if (!historial.length) {
+        cont.innerHTML = `<p class="text-slate-400 py-2">Sin cierres guardados aún.</p>`;
+        return;
+      }
+
+      cont.innerHTML = historial.map((item) => `
+        <div class="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+          <div>
+            <span class="font-semibold">${item.fecha}</span> <span class="text-slate-400">(${item.horaCierre})</span>
+            <div class="text-slate-500">Efec. contado: ${clp(item.efectivoContado)} · Tarjetas: ${clp(item.tarjetasTotal)} · Transf.: ${clp(item.transfTotal)} · Salidas: -${clp(item.totalSalidas)}</div>
+          </div>
+          <div class="font-semibold text-blue-700">Total: ${clp(item.totalRecaudado)}</div>
+        </div>
+      `).join("");
+    }
+
+    function guardarYReiniciarTurno() {
+      if (!confirm("¿Guardar este cierre y empezar un turno nuevo?")) return;
+      const m = calcularMetricas();
+      historial.unshift({
+        id: Date.now(),
+        fecha: new Date().toLocaleDateString("es-CL"),
+        horaCierre: new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }),
+        fondoInicial: estado.fondoInicial,
+        efectivoContado: m.efectivoContado,
+        efectivoSobreFondo: m.efectivoSobreFondo,
+        tarjetasTotal: estado.tarjetasTotal,
+        transfTotal: estado.transfTotal,
+        totalRecaudado: m.totalRecaudado,
+        totalSalidas: m.totalSalidas
+      });
+      localStorage.setItem(HISTORIAL_KEY, JSON.stringify(historial));
+      localStorage.removeItem(STORAGE_KEY);
+      estado = { fondoInicial: 0, tarjetasTotal: 0, transfTotal: 0, cantidades: {}, salidas: [] };
+      cargarInputs();
+      renderDenominaciones();
+      renderHistorial();
+      recalcular();
+    }
+
+    function exportarCsvHistorial() {
+      if (!historial.length) return;
+      const headers = ["Fecha", "Hora", "FondoInicial", "EfectivoContado", "EfectivoSobreFondo", "Tarjetas", "Transferencias", "TotalRecaudado", "Salidas"];
+      const rows = historial.map((h) => [
+        h.fecha, h.horaCierre, h.fondoInicial, h.efectivoContado, h.efectivoSobreFondo,
+        h.tarjetasTotal, h.transfTotal, h.totalRecaudado, h.totalSalidas
+      ].join(";"));
+      const blob = new Blob([[headers.join(";"), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cierres_caja.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function copiarResumen() {
+      const ta = document.getElementById("resumenTexto");
+      ta.select();
+      navigator.clipboard?.writeText(ta.value);
+    }
+
+    function cargarInputs() {
+      document.getElementById("fondoInicial").value = estado.fondoInicial;
+      document.getElementById("tarjetasTotal").value = estado.tarjetasTotal;
+      document.getElementById("transfTotal").value = estado.transfTotal;
+    }
+
+    (function init() {
+      document.getElementById("fechaHoy").textContent = new Date().toLocaleDateString("es-CL", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try { estado = { ...estado, ...JSON.parse(saved) }; } catch {}
+      }
+      const savedHist = localStorage.getItem(HISTORIAL_KEY);
+      if (savedHist) {
+        try { historial = JSON.parse(savedHist) || []; } catch {}
+      }
+      cargarInputs();
+      renderDenominaciones();
+      renderHistorial();
+      recalcular();
+    })();
+  </script>
+</body>
+</html>
